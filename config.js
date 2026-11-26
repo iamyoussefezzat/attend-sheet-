@@ -4,5 +4,5 @@ window.ATT_CONFIG = {
   BACKEND_URL: "https://script.google.com/macros/s/AKfycbySbPud7BFBaYn3rMINgvz7IDB8DYoiaaQwHak6-ITM0zsWvZ66RBgpjit0AkIMp1ilXA/exec",
 
   // رابط صفحة المتدرب بعد رفعها على الاستضافة (مثال: https://xxxx.vercel.app/attend.html)
-  ATTEND_URL: "https://attend-sheet-ejm1.vercel.app/"
+  ATTEND_URL: "https://attend-sheet-63ph.vercel.app/attend.html",
 };
