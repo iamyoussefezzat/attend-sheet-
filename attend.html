@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تسجيل الحضور</title>
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6672; --line:#d9dee4; --bg:#f5f7f9; --brand:#0b6b57; --bad:#b4261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", Tahoma, Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:440px; margin:0 auto; padding:24px 16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:20px; }
+  h1 { font-size:20px; margin:0 0 6px; }
+  p { margin:0 0 14px; color:var(--muted); font-size:15px; line-height:1.7; }
+  label { display:block; font-size:14px; color:var(--muted); margin-bottom:6px; }
+  input { width:100%; padding:14px; font-size:20px; letter-spacing:1px; border:1px solid var(--line); border-radius:10px; direction:ltr; text-align:center; font-family:inherit; }
+  button { width:100%; margin-top:14px; padding:14px; font-size:18px; font-weight:600; font-family:inherit; border:0; border-radius:10px; background:var(--brand); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.55; }
+  .msg { margin-top:14px; padding:12px 14px; border-radius:10px; font-size:16px; line-height:1.7; display:none; }
+  .msg.bad { display:block; background:#fdecea; color:var(--bad); }
+  .ok { text-align:center; display:none; }
+  .ok .tick { font-size:56px; color:var(--brand); line-height:1; }
+  .ok h2 { margin:10px 0 4px; font-size:22px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card" id="formCard">
+    <h1>تسجيل الحضور</h1>
+    <p>اكتب رقم موبايلك المسجل في التدريب، واضغط تسجيل.</p>
+    <label for="phone">رقم الموبايل</label>
+    <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX">
+    <button id="go">سجّل حضوري</button>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card ok" id="okCard">
+    <div class="tick">✔</div>
+    <h2 id="okTitle"></h2>
+    <p id="okSub"></p>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var cfg = window.ATT_CONFIG || {};
+  var qs = new URLSearchParams(location.search);
+  var sid = qs.get("sid") || "", tok = qs.get("t") || "";
+
+  // معرّف الموبايل (بيتحفظ في المتصفح). مهم: متفتحش الصفحة في وضع Private.
+  function deviceId() {
+    var k = "att_dev", v = null;
+    try { v = localStorage.getItem(k); } catch (e) {}
+    if (!v) {
+      var a = new Uint8Array(16); crypto.getRandomValues(a);
+      v = Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+      try { localStorage.setItem(k, v); } catch (e) {}
+    }
+    return v;
+  }
+
+  var MSG = {
+    SESSION_CLOSED: "الجلسة دي خلصت أو مش شغالة دلوقتي. اسأل المدرب.",
+    TOKEN_EXPIRED: "الـQR ده انتهى. امسح الـQR اللي على الشاشة تاني.",
+    NOT_FOUND: "رقمك مش موجود في قايمة المتدربين. اتأكد من الرقم أو كلّم المدرب.",
+    BAD_PHONE: "اكتب رقم موبايل صحيح.",
+    DEVICE_MISMATCH: "رقمك مسجل من موبايل تاني. كلّم المدرب.",
+    DEVICE_USED_FOR_OTHER: "الموبايل ده اتسجل بيه متدرب تاني. كلّم المدرب.",
+    BAD_DEVICE: "المتصفح ده مش مدعوم. افتح الرابط من Chrome أو Safari العادي (مش Private).",
+    BUSY: "الضغط عالي دلوقتي. استنى ثواني وجرّب تاني.",
+    SERVER_ERROR: "حصل خطأ عندنا. جرّب تاني أو كلّم المدرب.",
+    NETWORK: "مفيش اتصال بالإنترنت. اتأكد من النت وجرّب تاني."
+  };
+
+  function showBad(code) { var m = $("msg"); m.textContent = MSG[code] || MSG.SERVER_ERROR; m.className = "msg bad"; }
+
+  if (!sid || !tok) {
+    $("go").disabled = true; $("phone").disabled = true;
+    showBad("TOKEN_EXPIRED");
+    $("msg").textContent = "افتح الصفحة دي عن طريق مسح الـQR اللي على شاشة القاعة.";
+  }
+
+  try { var saved = localStorage.getItem("att_phone"); if (saved) $("phone").value = saved; } catch (e) {}
+
+  $("go").addEventListener("click", function () {
+    var phone = $("phone").value.trim();
+    if (phone.replace(/\D/g, "").length < 10 && !/[٠-٩۰-۹]/.test(phone)) { showBad("BAD_PHONE"); return; }
+    $("msg").className = "msg"; $("go").disabled = true; $("go").textContent = "جاري التسجيل...";
+    fetch(cfg.BACKEND_URL, {
+      method: "POST",
+      body: JSON.stringify({ action: "checkin", sid: sid, t: tok, phone: phone, device: deviceId() })
+    }).then(function (r) { return r.json(); }).then(function (r) {
+      if (r && r.ok) {
+        try { localStorage.setItem("att_phone", phone); } catch (e) {}
+        $("formCard").style.display = "none"; $("okCard").style.display = "block";
+        $("okTitle").textContent = r.already ? "حضورك متسجل بالفعل" : "تم تسجيل حضورك";
+        $("okSub").textContent = "أهلاً " + (r.name || "") + " — " + (r.day || "");
+      } else {
+        showBad(r && r.code);
+        $("go").disabled = false; $("go").textContent = "سجّل حضوري";
+      }
+    }).catch(function () {
+      showBad("NETWORK"); $("go").disabled = false; $("go").textContent = "سجّل حضوري";
+    });
+  });
+})();
+</script>
+</body>
+</html>
